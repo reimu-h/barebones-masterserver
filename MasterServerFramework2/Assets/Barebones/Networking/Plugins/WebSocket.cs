@@ -127,6 +127,13 @@ namespace Barebones.Networking
         public IEnumerator Connect()
         {
 	        m_Socket = new WebSocketSharp.WebSocket(mUrl.ToString());
+	        if (mUrl.Scheme.Equals("wss", StringComparison.OrdinalIgnoreCase))
+	        {
+		        // websocket-sharp 1.0.2 defaults EnabledSslProtocols to SslProtocols.Default
+		        // (SSL 3.0 / TLS 1.0), which modern TLS endpoints such as Cloudflare reject.
+		        m_Socket.SslConfiguration.EnabledSslProtocols =
+			        System.Security.Authentication.SslProtocols.Tls12;
+	        }
 	        m_Socket.OnMessage += (sender, e) =>
             {
                 m_Messages.Enqueue(e.RawData);

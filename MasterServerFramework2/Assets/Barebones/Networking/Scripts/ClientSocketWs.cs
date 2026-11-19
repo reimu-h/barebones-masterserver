@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
@@ -28,6 +28,7 @@ namespace Barebones.Networking
         public bool IsConnected { get { return _isConnected; } }
         public bool IsConnecting { get { return _status == ConnectionStatus.Connecting; } }
 
+        private Uri _uri;
         private string _ip;
         private int _port;
 
@@ -159,7 +160,9 @@ namespace Barebones.Networking
         public void Reconnect()
         {
             Disconnect();
-            Connect(_ip, _port);
+            // Reconnect using the full URI so wss:// schemes and custom reverse-proxy
+            // paths (e.g. /msf) are preserved across LogOut() / Reconnect().
+            Connect(_uri);
         }
 
         // Update is called once per frame
@@ -258,8 +261,30 @@ namespace Barebones.Networking
         /// <returns></returns>
         public IClientSocket Connect(string ip, int port, int timeoutMillis)
         {
-            _ip = ip;
-            _port = port;
+            return Connect(new Uri(string.Format("ws://{0}:{1}/w", ip, port)), timeoutMillis);
+        }
+
+        /// <summary>
+        /// Starts connecting to another socket at the given WebSocket URI
+        /// </summary>
+        /// <param name="uri"></param>
+        /// <returns></returns>
+        public IClientSocket Connect(Uri uri)
+        {
+            return Connect(uri, 10000);
+        }
+
+        /// <summary>
+        /// Starts connecting to another socket at the given WebSocket URI
+        /// </summary>
+        /// <param name="uri"></param>
+        /// <param name="timeoutMillis"></param>
+        /// <returns></returns>
+        public IClientSocket Connect(Uri uri, int timeoutMillis)
+        {
+            _uri = uri;
+            _ip = uri.Host;
+            _port = uri.Port;
 
             if (_socket != null && _socket.IsConnected)
             {
@@ -275,7 +300,7 @@ namespace Barebones.Networking
                 _peer.Dispose();
             }
 
-            _socket = new WebSocket(new Uri(string.Format("ws://{0}:{1}/w", ip, port)));
+            _socket = new WebSocket(uri);
             var peer = new PeerWs(_socket);
             peer.MessageReceived += HandleMessage;
             _peer = peer;

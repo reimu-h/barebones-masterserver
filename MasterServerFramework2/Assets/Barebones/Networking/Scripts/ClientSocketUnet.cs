@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine.Networking;
 
@@ -99,6 +99,16 @@ namespace Barebones.Networking
         {
             Connect(ip, port, 10000);
             return this;
+        }
+
+        public IClientSocket Connect(Uri uri)
+        {
+            return Connect(uri, 10000);
+        }
+
+        public IClientSocket Connect(Uri uri, int timeoutMillis)
+        {
+            throw new NotSupportedException("URI connections are only supported by WebSocket client sockets.");
         }
 
         /// <summary>

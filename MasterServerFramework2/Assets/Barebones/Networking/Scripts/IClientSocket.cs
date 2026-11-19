@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace Barebones.Networking
 {
@@ -62,6 +62,21 @@ namespace Barebones.Networking
         /// <param name="port"></param>
         /// <returns></returns>
         IClientSocket Connect(string ip, int port);
+
+        /// <summary>
+        /// Starts connecting to another socket at the given WebSocket URI
+        /// </summary>
+        /// <param name="uri"></param>
+        /// <param name="timeoutMillis"></param>
+        /// <returns></returns>
+        IClientSocket Connect(Uri uri, int timeoutMillis);
+
+        /// <summary>
+        /// Starts connecting to another socket at the given WebSocket URI
+        /// </summary>
+        /// <param name="uri"></param>
+        /// <returns></returns>
+        IClientSocket Connect(Uri uri);
 
         /// <summary>
         /// Invokes a callback when connection is established, or after the timeout

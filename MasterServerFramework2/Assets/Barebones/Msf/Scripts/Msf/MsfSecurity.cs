@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -97,7 +97,7 @@ namespace Barebones.MasterServer
                 data.ClientsCsp = new RSACryptoServiceProvider(RsaKeySize);
 
                 // Generate keys
-                data.ClientsPublicKey = await Task.Run(
+                data.ClientsPublicKey = await RunAsync(
                     () => data.ClientsCsp.ExportParameters(false));
             }
 
@@ -108,7 +108,7 @@ namespace Barebones.MasterServer
             }
 
             // Serialize public key
-            var publicKey = await Task.Run(() =>
+            var publicKey = await RunAsync(() =>
             {
                 var sw = new StringWriter();
                 var xs = new System.Xml.Serialization.XmlSerializer(
@@ -165,7 +165,7 @@ namespace Barebones.MasterServer
         public async Task<byte[]> EncryptAES(byte[] rawData,
                                              string sharedSecret)
         {
-            return await Task.Run(() =>
+            return await RunAsync(() =>
             {
                 using (var aesAlg = new RijndaelManaged())
                 {
@@ -210,7 +210,7 @@ namespace Barebones.MasterServer
         public async Task<byte[]> DecryptAES(byte[] encryptedData,
                                              string sharedSecret)
         {
-            return await Task.Run(() =>
+            return await RunAsync(() =>
             {
                 using (var aesAlg = new RijndaelManaged())
                 using (var msDecrypt = new MemoryStream(encryptedData))
@@ -248,7 +248,7 @@ namespace Barebones.MasterServer
         public async Task<string> EncryptStringAES(
             string plainText, string sharedSecret)
         {
-            return await Task.Run(() =>
+            return await RunAsync(() =>
             {
                 string outStr;
                 RijndaelManaged aesAlg = null;
@@ -305,7 +305,7 @@ namespace Barebones.MasterServer
         public async Task<string> DecryptStringAES(
             string cipherText, string sharedSecret)
         {
-            return await Task.Run(() =>
+            return await RunAsync(() =>
             {
                 // Declare the RijndaelManaged object
                 // used to decrypt the data.
@@ -382,7 +382,7 @@ namespace Barebones.MasterServer
         /// <returns>The hash of the password.</returns>
         public async Task<string> CreateHash(string password)
         {
-            return await Task.Run(() =>
+            return await RunAsync(() =>
             {
                 // Generate a random salt
                 var csprng = new RNGCryptoServiceProvider();
@@ -407,7 +407,7 @@ namespace Barebones.MasterServer
         public async Task<bool> ValidatePassword(
             string password, string correctHash)
         {
-            return await Task.Run(() =>
+            return await RunAsync(() =>
             {
                 // Extract the parameters from the hash
                 char[] delimiter = {':'};
@@ -451,6 +451,18 @@ namespace Barebones.MasterServer
             var pbkdf2 = new Rfc2898DeriveBytes(password, salt);
             pbkdf2.IterationCount = iterations;
             return pbkdf2.GetBytes(outputBytes);
+        }
+
+        private static Task<T> RunAsync<T>(Func<T> work)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            // Unity WebGL is single-threaded and does not support background
+            // ThreadPool threads, so Task.Run throws or hangs. Execute on the
+            // main thread and wrap the result in an already-completed Task.
+            return Task.FromResult(work());
+#else
+            return Task.Run(work);
+#endif
         }
 
         private class EncryptionData

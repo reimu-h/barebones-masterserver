@@ -109,7 +109,11 @@ namespace Barebones.Networking
 			if (result == 0)
 				return null;
 
-			return Encoding.UTF8.GetString (buffer);				
+			// SocketError writes a NUL-terminated UTF-8 string into the fixed 1024-byte
+			// buffer; slice up to the first '\0' so trailing zero padding isn't included
+			// in the returned C# string.
+			int length = Array.IndexOf(buffer, (byte) 0);
+			return Encoding.UTF8.GetString (buffer, 0, length >= 0 ? length : bufsize);				
 		}
 	}
 #else

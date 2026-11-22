@@ -115,9 +115,9 @@ namespace Barebones.Networking
 
         public void Update()
         {
-            if (OnUpdate != null)
-                OnUpdate.Invoke();
-
+            // Process connection lifecycle events (Connected / OnOpen / OnClose)
+            // before draining per-peer message queues so Connected handlers are
+            // guaranteed to be registered before initial messages are dispatched.
             lock (_executeOnUpdate)
             {
                 while (_executeOnUpdate.Count > 0)
@@ -125,6 +125,9 @@ namespace Barebones.Networking
                     _executeOnUpdate.Dequeue().Invoke();
                 }
             }
+
+            if (OnUpdate != null)
+                OnUpdate.Invoke();
         }
 
         /// <summary>
@@ -145,7 +148,6 @@ namespace Barebones.Networking
             {
                 IgnoreExtensions = true;
                 _serverSocket = serverSocket;
-                _serverSocket.OnUpdate += Update;
                 _messageQueue = new Queue<byte[]>();
             }
 
@@ -171,6 +173,7 @@ namespace Barebones.Networking
             {
                 _serverSocket.ExecuteOnUpdate(() =>
                 {
+                    _serverSocket.OnUpdate += Update;
                     if (OnOpenEvent != null)
                         OnOpenEvent.Invoke();
                 });
@@ -178,10 +181,11 @@ namespace Barebones.Networking
 
             protected override void OnClose(CloseEventArgs e)
             {
-                _serverSocket.OnUpdate -= Update;
-
                 _serverSocket.ExecuteOnUpdate(() =>
                 {
+                    // Flush any messages received prior to close before firing OnCloseEvent.
+                    Update();
+                    _serverSocket.OnUpdate -= Update;
                     if (OnCloseEvent != null)
                         OnCloseEvent.Invoke(e.Reason);
                 });
@@ -189,10 +193,10 @@ namespace Barebones.Networking
 
             protected override void OnError(ErrorEventArgs e)
             {
-                _serverSocket.OnUpdate -= Update;
-
                 _serverSocket.ExecuteOnUpdate(() =>
                 {
+                    Update();
+                    _serverSocket.OnUpdate -= Update;
                     if (OnErrorEvent != null)
                         OnErrorEvent.Invoke(e.Message);
                 });
